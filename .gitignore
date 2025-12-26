@@ -1,0 +1,22 @@
+# Node
+node_modules/
+npm-debug.log*
+.env
+.env.local
+.DS_Store
+
+# backend sqlite DB
+backend/weather.db
+
+# Netlify cache
+.netlify/
+
+# VSCode
+.vscode/
+
+# OS files
+Thumbs.db
+
+# build artifacts
+dist/
+build/

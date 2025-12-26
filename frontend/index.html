@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="app-wrapper">
+    <!-- NAVBAR -->
+    <nav class="navbar">
+      <div class="nav-left">
+        <div class="brand">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+            <circle cx="12" cy="12" r="10" fill="url(#g)" />
+            <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+          </svg>
+          <span class="brand-title">Weather Dashboard</span>
+        </div>
+      </div>
+
+      <div class="nav-center">
+        <div class="nav-search">
+          <input id="searchInput" type="text" placeholder="Search city..." />
+          <button id="searchBtn" class="btn">Search</button>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <div class="unit-toggle">
+          <button id="unitC" class="unit active">°C</button>
+          <button id="unitF" class="unit">°F</button>
+        </div>
+        <button id="profileBtn" class="profile-btn" title="Login">👤</button>
+      </div>
+    </nav>
+
+    <main class="dashboard">
+      <!-- ROW 1: 3 columns -->
+      <section class="row row-top">
+        <!-- LEFT: Today card -->
+        <article class="card today-card">
+          <!-- cloud removed from here (moved to top-level app-wrapper) -->
+          <div class="card-body">
+            <div id="cloud-container" class="cloud-section">
+              <div id="cloud-tooltip">Click clouds for a surprise!<div class="absolute"></div></div>
+            </div>
+            <div class="current-large">
+              <div id="weather-current-icon" class="weather-icon-main weather-current-icon" title="Current weather">⛅</div>
+              <div>
+                <div class="temp-and-place">
+                  <span id="temperature" class="main-temp">25°C</span>
+                </div>
+                <div class="location" id="location">New York, US</div>
+                <div class="date-time" id="dateTime">Thursday, 09:24</div>
+              </div>
+            </div>
+
+            <div class="key-stats">
+              <div class="stat">Feels like<span id="feelsLike">24°C</span></div>
+              <div class="stat">Humidity<span id="humidity">60%</span></div>
+              <div class="stat">Wind<span id="windSpeed">15 km/h</span></div>
+            </div>
+
+            <div class="sun-chips">
+              <div class="chip">☀️ Sunrise <span id="sunriseTime">6:00 AM</span></div>
+              <div class="chip">🌙 Sunset <span id="sunsetTime">7:30 PM</span></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- MIDDLE: Hourly forecast strip with carousel -->
+        <article class="card hourly-card">
+          <h4 class="card-title">Next 24 Hours</h4>
+          <div class="hourly-carousel" id="hourly-carousel" role="region" aria-label="Next 24 hours (2-hour intervals starting 00:00)">
+            <button class="carousel-btn prev" id="hourly-prev" aria-label="Previous hours">‹</button>
+            <div class="hourly-strip-wrapper">
+              <div class="hourly-strip track" id="hourly-container">
+                <!-- track populated by JS -->
+              </div>
+            </div>
+            <button class="carousel-btn next" id="hourly-next" aria-label="Next hours">›</button>
+          </div>
+        </article>
+
+        <!-- RIGHT: Map & layers card -->
+        <article class="card map-card">
+          <div class="map-top">
+            <div class="map-container" id="map-placeholder">
+              <div class="map-layers">
+                <div id="leaflet-map" style="display:none"></div>
+                <svg id="map-fallback" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="200" height="200" fill="#E3F2FD"/>
+                  <circle cx="100" cy="80" r="8" fill="#EF4444"/>
+                  <circle cx="100" cy="80" r="12" fill="none" stroke="#EF4444" stroke-width="2" opacity="0.3"/>
+                  <text x="100" y="110" text-anchor="middle" font-size="12" fill="#333">City</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ROW 2: Full-width cards (70% / 30%) -->
+      <section class="row row-bottom">
+        <div class="card seven-day-card">
+          <h4 class="card-title">Next 7 Days</h4>
+          <div class="seven-day-row" id="seven-day-container">
+            <!-- 7 glass cards populated by JS -->
+          </div>
+        </div>
+
+        <aside class="card alerts-favs-card">
+          <div class="favourites">
+            <div style="display:flex;align-items:center;gap:.5rem;justify-content:space-between">
+              <h5>Favourites</h5>
+              <button id="add-fav" class="btn" title="Add current city to favourites">+ Add</button>
+            </div>
+            <div id="favourites-list" class="favs-list">
+              <!-- chips populated by JS -->
+            </div>
+          </div>
+          <div class="alerts">
+            <h5>Active Alerts</h5>
+            <ul id="alerts-list" class="alerts-list">
+              <!-- alerts populated by JS -->
+            </ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+  </div>
+
+  <script defer type="module" src="main.js"></script>
+</body>
+</html>
