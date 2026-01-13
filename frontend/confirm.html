@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Email Verification — Weather Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="card" style="max-width:520px;margin:3rem auto;text-align:center">
+    <h1>Email Verification</h1>
+    <p id="info">Verifying your email…</p>
+    <p id="msg" aria-live="polite"></p>
+    <a id="loginLink" href="login.html" class="btn" style="display:none">Go to Login</a>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+
+    const info = document.getElementById("info");
+    const msg = document.getElementById("msg");
+    const loginLink = document.getElementById("loginLink");
+
+    if (!token) {
+      info.textContent = "Invalid verification link.";
+      msg.textContent = "No token found.";
+    } else {
+      fetch(`/api/auth/verify-email?token=${encodeURIComponent(token)}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            info.textContent = "Email verified successfully ✅";
+            msg.textContent = "You can now sign in to your account.";
+            msg.style.color = "#16a34a";
+            loginLink.style.display = "inline-block";
+          } else {
+            info.textContent = "Verification failed ❌";
+            msg.textContent = data.error || "Invalid or expired link.";
+            msg.style.color = "#dc2626";
+          }
+        })
+        .catch(() => {
+          info.textContent = "Verification error ❌";
+          msg.textContent = "Server not reachable.";
+          msg.style.color = "#dc2626";
+        });
+    }
+  </script>
+</body>
+</html>

@@ -2,10 +2,14 @@
   "name": "weather-backend",
   "type": "module",
   "dependencies": {
-    "better-sqlite3": "^9.6.0",
+    "@sendgrid/mail": "^8.1.6",
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^4.22.1",
+    "jsonwebtoken": "^9.0.0",
+    "mongodb": "^7.0.0",
+    "mongoose": "^9.1.2",
     "node-fetch": "^3.3.2"
   },
   "version": "1.0.0",

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: weather-backend
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: OPENWEATHER_API_KEY
+        value: your_openweather_api_key
+      - key: WEATHER_API_KEY
+        value: your_weather_api_key
+    autoDeploy: true

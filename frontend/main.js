@@ -501,6 +501,10 @@ searchButton.addEventListener('click', async () => {
   const city = searchInput.value.trim();
   if (!city) return;
   const data = await fetchWeatherByCity(city);
+  if (!data) {
+    console.warn('Search failed or location not found for', city);
+    return;
+  }
   updateWidgetAndWeather(data);
 });
 
@@ -516,7 +520,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   initLeafletMap();
   const defaultCity = 'New York';
   const data = await fetchWeatherByCity(defaultCity);
-  updateWidgetAndWeather(data);
+  if (data) {
+    updateWidgetAndWeather(data);
+  } else {
+    console.warn('Failed to fetch default city weather for', defaultCity);
+  }
   // Attach click-to-select functionality for the inline SVG map
   try {
     const map = getMapSvg();
@@ -1393,37 +1401,116 @@ function generate7DayForecast(data){
 }
 
 function populateFavouritesAndAlerts(){
-  // Render favourites from localStorage
-  function getFavs(){ try{ return JSON.parse(localStorage.getItem('favs')||'[]') }catch(e){return[]} }
-  function saveFavs(arr){ localStorage.setItem('favs', JSON.stringify(arr)); }
-  function renderFavs(){
-    const favs = getFavs();
+  const getToken = () => localStorage.getItem('token');
+
+  async function fetchRemoteFavs(){
+    try {
+      const token = getToken();
+      const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+      const r = await fetch('/api/favourites', { headers });
+      if (!r.ok) {
+        // If unauthorized, return null so UI falls back to local favourites
+        if (r.status === 401) return null;
+        throw new Error('fetch failed');
+      }
+      const rows = await r.json();
+      // rows: [{id, user_id, city, created_at}]
+      return rows.map(r => ({ id: r.id, city: r.city }));
+    } catch (e) { return null; }
+  }
+
+  // Local fallback storage for unauthenticated users
+  function getFavsLocal(){ try{ return JSON.parse(localStorage.getItem('favs')||'[]') }catch(e){return[]} }
+  function saveFavsLocal(arr){ localStorage.setItem('favs', JSON.stringify(arr)); }
+
+  async function renderFavs(){
+    let favs = await fetchRemoteFavs();
+    let isRemote = true;
+    if (!favs) { favs = getFavsLocal().map(c => ({ id: null, city: c })); isRemote = false; }
     if (!favouritesList) return;
-    favouritesList.innerHTML = favs.map(f=>`<button class="fav" data-city="${f}"><span class="label">${f}</span><span class="remove" title="Remove">×</span></button>`).join('');
+    favouritesList.innerHTML = favs.map(f=>`<button class="fav" data-city="${f.city}" data-id="${f.id || ''}"><span class="label">${f.city}</span><span class="remove" title="Remove">×</span></button>`).join('');
     favouritesList.querySelectorAll('.fav').forEach(btn=>{
       const city = btn.dataset.city;
+      const id = btn.dataset.id;
       btn.addEventListener('click', async (e)=>{
-        if (e.target.classList.contains('remove')) { removeFav(city); if(window.__updateAddFavButton) window.__updateAddFavButton(); return; }
+        if (e.target.classList.contains('remove')) { if (isRemote && id) await removeFavRemote(id); else removeFavLocal(city); if(window.__updateAddFavButton) window.__updateAddFavButton(); return; }
         const data = await fetchWeatherByCity(city);
         if (data) updateWidgetAndWeather(data);
       });
     });
     if(window.__updateAddFavButton) window.__updateAddFavButton();
   }
-  function addFav(city){ if(!city) return; const favs = getFavs(); if (favs.includes(city)) return; favs.push(city); saveFavs(favs); renderFavs(); }
-  function removeFav(city){ if(!city) return; let favs = getFavs(); favs = favs.filter(f=>f!==city); saveFavs(favs); renderFavs(); }
+
+  async function addFavRemote(city){ try { const r = await fetch('/api/favourites', { method: 'POST', headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + getToken() }, body: JSON.stringify({ city }) }); if (!r.ok) throw new Error('failed'); await renderFavs(); } catch (e) { alert('Add favourite failed. Sign in first.'); } }
+  function addFavLocal(city){ if(!city) return; const favs = getFavsLocal(); if (favs.includes(city)) return; favs.push(city); saveFavsLocal(favs); renderFavs(); }
+
+  async function removeFavRemote(id){ try { const r = await fetch('/api/favourites/' + id, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + getToken() } }); if (!r.ok) throw new Error('failed'); await renderFavs(); } catch (e) { alert('Remove failed'); } }
+  function removeFavLocal(city){ if(!city) return; let favs = getFavsLocal(); favs = favs.filter(f=>f!==city); saveFavsLocal(favs); renderFavs(); }
+
+  // wrapper functions used elsewhere
+  async function addFav(city){ if (!city) return; if (getToken()) await addFavRemote(city); else addFavLocal(city); }
+  async function removeFav(city){ if (getToken()) { /* removal by id is used in render */ removeFavLocal(city); } else removeFavLocal(city); }
+  async function getFavIds(){ // returns array of city strings for UI convenience
+    const favs = await fetchRemoteFavs(); if (!favs) return getFavsLocal(); return favs.map(f=>f.city);
+  }
 
   // expose handlers for other parts of the script
-  window.__favs = { getFavs, saveFavs, renderFavs, addFav, removeFav };
+  window.__favs = { getFavsLocal, saveFavsLocal, renderFavs, addFav, removeFav, getFavIds };
   // initial render
   renderFavs();
-  if (alertsList) {
-    const alerts = [
-      'Heavy rain alert for Dehradun till 9 PM',
-      'Heat advisory in Delhi till 6 PM'
-    ];
-    alertsList.innerHTML = alerts.map(a=>`<li>${a}</li>`).join('');
+
+  // Alerts: fetch & notify only for logged-in users; otherwise show message
+  if (!alertsList) return;
+  const shownAlertIds = new Set();
+  let pollIntervalId = null;
+
+  async function fetchAndRenderAlerts() {
+    const token = getToken();
+    if (!token) {
+      alertsList.innerHTML = '<li>Please log in to view alerts</li>';
+      if (pollIntervalId) { clearInterval(pollIntervalId); pollIntervalId = null; }
+      return;
+    }
+    try {
+      const res = await fetch('/api/alerts', { headers: { 'Authorization': 'Bearer ' + token } });
+      if (!res.ok) {
+        alertsList.innerHTML = '<li>No alerts available</li>';
+        return;
+      }
+      const alerts = await res.json();
+      if (!Array.isArray(alerts) || alerts.length === 0) {
+        alertsList.innerHTML = '<li>No alerts available</li>';
+        return;
+      }
+      // render alerts list
+      alertsList.innerHTML = alerts.map(a => `<li data-id="${a.id || ''}">${a.title ? `<strong>${a.title}</strong> ` : ''}${a.message || ''}</li>`).join('');
+
+      // request permission if not yet decided
+      if ("Notification" in window && Notification.permission === "default") {
+        try { await Notification.requestPermission(); } catch(e) {}
+      }
+
+      // show notifications for alerts not yet shown
+      if ("Notification" in window && Notification.permission === "granted") {
+        alerts.forEach(a => {
+          const id = a.id || (a.title + '|' + a.message);
+          if (!shownAlertIds.has(id)) {
+            try {
+              new Notification(a.title || 'Alert', { body: a.message || '', tag: id });
+            } catch (e) { /* ignore notification errors */ }
+            shownAlertIds.add(id);
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Failed to load alerts:', e);
+      alertsList.innerHTML = '<li>Failed to load alerts</li>';
+    }
   }
+
+  // initial load and polling for new alerts every 60s
+  fetchAndRenderAlerts();
+  if (!pollIntervalId) pollIntervalId = setInterval(fetchAndRenderAlerts, 60 * 1000);
 }
 
 // Unit toggle
@@ -1434,6 +1521,7 @@ function convertAllToF(){
   if(feelsEl){ const c = parseInt(feelsEl.textContent)||0; feelsEl.textContent = `${cToF(c)}°F`; }
   // hourly
   if (hourlyContainer) {
+
     hourlyContainer.querySelectorAll('.hour-chip .temp').forEach(el=>{
       const t = parseInt(el.textContent)||0; el.textContent = `${cToF(t)}°F`; });
   }
@@ -1490,12 +1578,14 @@ window.addEventListener('DOMContentLoaded', ()=>{
     const parts = text.split(',');
     return parts[0]?.trim() || null;
   }
-  function updateAddFavButton(){
+  async function updateAddFavButton(){
     const city = getCurrentCityName();
     if(!addFavBtn) return;
-    const favs = (window.__favs && window.__favs.getFavs) ? window.__favs.getFavs() : [];
-    if(city && favs.includes(city)) { addFavBtn.classList.add('active'); addFavBtn.textContent = 'Added'; }
-    else { addFavBtn.classList.remove('active'); addFavBtn.textContent = '+ Add'; }
+    try {
+      const favs = (window.__favs && window.__favs.getFavIds) ? await window.__favs.getFavIds() : [];
+      if(city && favs.includes(city)) { addFavBtn.classList.add('active'); addFavBtn.textContent = 'Added'; }
+      else { addFavBtn.classList.remove('active'); addFavBtn.textContent = '+ Add'; }
+    } catch (e) { addFavBtn.classList.remove('active'); addFavBtn.textContent = '+ Add'; }
   }
   if(addFavBtn){
     addFavBtn.addEventListener('click', ()=>{
@@ -1507,4 +1597,72 @@ window.addEventListener('DOMContentLoaded', ()=>{
   window.__updateAddFavButton = updateAddFavButton;
   // update its state initially
   setTimeout(()=>{ try{ updateAddFavButton(); }catch(e){} }, 100);
+});
+
+// Ensure logout clears token and user
+document.addEventListener('DOMContentLoaded', ()=>{
+  const profileLogout = document.getElementById('profileLogout');
+  const navLogoutBtn = document.getElementById('navLogoutBtn');
+
+  // removed inline handler that showed an alert; use centralized logout() below
+
+  // Show nav logout when token present
+  const token = localStorage.getItem('token');
+  const profileBtn = document.getElementById('profileBtn');
+
+  // Clicking the profile button should open the login/profile panel when signed in, otherwise go to login page
+  function updateProfileUI(user){
+    const navLogoutBtn = document.getElementById('navLogoutBtn');
+    const profileEmail = document.getElementById('profileEmail');
+    const panel = document.getElementById('profilePanel');
+    if (user && user.email) {
+      if (navLogoutBtn) navLogoutBtn.style.display = 'inline-block';
+      if (profileEmail) profileEmail.textContent = (user.email.split('@')[0]) + ' — ' + user.email;
+    } else {
+      if (navLogoutBtn) navLogoutBtn.style.display = 'none';
+      if (profileEmail) profileEmail.textContent = '';
+      if (panel) panel.style.display = 'none';
+    }
+  }
+
+  async function logout(){
+    try {
+      const token = localStorage.getItem('token');
+      if (token) {
+        try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }); } catch(e) {}
+      }
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      updateProfileUI(null);
+      // silently refresh the page so UI reflects logged-out state (no alert)
+      window.location.reload();
+    } catch (e) { console.warn('Logout failed', e); }
+  }
+
+  if (profileBtn) {
+    profileBtn.addEventListener('click', (e) => {
+      try {
+        const t = localStorage.getItem('token');
+        if (t) {
+          const panel = document.getElementById('profilePanel');
+          if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        } else {
+          window.location.href = 'login.html';
+        }
+      } catch (err) {
+        console.warn('Error handling profile button click', err);
+        window.location.href = 'login.html';
+      }
+    });
+  }
+
+  if (navLogoutBtn) navLogoutBtn.addEventListener('click', logout);
+  const profileLogoutBtn = document.getElementById('profileLogout');
+  if (profileLogoutBtn) profileLogoutBtn.addEventListener('click', logout);
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('user') || 'null');
+    updateProfileUI(saved);
+    if (saved && saved.email && profileBtn) profileBtn.textContent = saved.email.split('@')[0];
+  } catch(e){}
 });

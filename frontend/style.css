@@ -893,6 +893,8 @@ background: linear-gradient(135deg, #5B21B6b3 0%, #3730A3cc 60%, #1E3A8A 100%);
 .unit { padding:.45rem .6rem; background:transparent; color:inherit; border:none; cursor:pointer; font-weight:600; }
 .unit.active { background: rgba(255,255,255,0.06); }
 .profile-btn { padding:.45rem .6rem; border-radius:8px; background:rgba(255,255,255,0.03); border:none; cursor:pointer; }
+.logout-btn { padding:.45rem .6rem; border-radius:8px; background: rgba(255,255,255,0.04); color: #fff; border: none; cursor: pointer; }
+.profile-panel { z-index:50; }
 
 /* Dashboard grid */
 .dashboard { display:flex; flex-direction:column; gap:1.5rem; }
@@ -901,8 +903,31 @@ background: linear-gradient(135deg, #5B21B6b3 0%, #3730A3cc 60%, #1E3A8A 100%);
 .seven-day-card { flex:0 0 70%; }
 .alerts-favs-card { flex:0 0 30%; }
 
-.card { background: rgba(255,255,255,0.06); border-radius:1rem; padding:1rem; border:1px solid rgba(255,255,255,0.06); overflow: hidden; }
+..card { background: rgba(255,255,255,0.06); border-radius:1rem; padding:1rem; border:1px solid rgba(255,255,255,0.06); overflow: hidden; }
 .card-title { margin:0 0 .75rem 0; font-size:1rem; font-weight:700; }
+
+/* Form & auth page styles (login / signup) */
+.card h1 { font-size: 1.5rem; margin-bottom: 1rem; font-weight:700; color: #fff; }
+.field { margin-bottom: 1rem; }
+.field label { display:block; font-size:0.9rem; color: rgba(255,255,255,0.9); margin-bottom:0.35rem; }
+.field input[type="text"], .field input[type="email"], .field input[type="password"], .field select, .field textarea {
+  width:100%; padding:0.75rem 1rem; border-radius:8px; border:1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.03); color: #fff; outline:none; font-size:1rem;
+}
+.field input::placeholder { color: rgba(255,255,255,0.6); }
+.field input:focus { box-shadow: 0 6px 18px rgba(99,102,241,0.12); border-color: rgba(99,102,241,0.9); }
+.login-error { color: #fca5a5; margin-bottom: .5rem; min-height: 1.2rem; }
+
+/* Generic button used across app */
+.btn { padding: .6rem 1rem; border-radius: 8px; background: linear-gradient(135deg,#6d28d9,#7c3aed); color:#fff; border:none; cursor:pointer; font-weight:600; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,0.18); }
+
+.card p a { color: #c7b3ff; text-decoration: underline; }
+
+/* Center and adjust card for small screens */
+@media (max-width: 480px) {
+  .card { margin: 1.5rem 1rem !important; padding: 1rem; }
+  .card h1 { font-size: 1.25rem; }
+}
 
 /* Today card specifics */
 .today-card .card-body { padding: 0 1.25rem 1.25rem 1.25rem; }

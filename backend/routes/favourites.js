@@ -1,21 +1,20 @@
 import express from "express";
-import db from "../db.js";
+import { requireAuth } from "../middleware/auth.js";
+import Favourite from "../models/Favourite.js";
 
 const router = express.Router();
 
-router.get("/", (req, res) => {
-  res.json(db.prepare("SELECT * FROM favourites").all());
+router.get("/", requireAuth, async (req, res) => {
+  res.json(await Favourite.find({ userId: req.user._id }));
 });
 
-router.post("/", (req, res) => {
-  db.prepare("INSERT INTO favourites (city) VALUES (?)")
-    .run(req.body.city);
+router.post("/", requireAuth, async (req, res) => {
+  await Favourite.create({ city: req.body.city, userId: req.user._id });
   res.json({ success: true });
 });
 
-router.delete("/:id", (req, res) => {
-  db.prepare("DELETE FROM favourites WHERE id=?")
-    .run(req.params.id);
+router.delete("/:id", requireAuth, async (req, res) => {
+  await Favourite.deleteOne({ _id: req.params.id, userId: req.user._id });
   res.json({ success: true });
 });
 

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login — Weather Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="card" style="max-width:420px;margin:3rem auto;">
+    <h1>Sign in</h1>
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" required /></div>
+      <div class="field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" required minlength="6" /></div>
+      <div id="loginError" class="login-error" aria-live="polite"></div>
+      <div class="field"><button type="submit" class="btn">Sign in</button></div>
+    </form>
+    <p>Don't have an account? <a href="signup.html">Sign up</a></p>
+  </div>
+  <script type="module">
+    if (localStorage.getItem("token")) {
+      window.location.href = "/";
+    }
+
+    async function postLogin(e) {
+      e.preventDefault();
+
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const err = document.getElementById('loginError');
+      err.textContent = '';
+
+      if (!email || !password) {
+        err.textContent = "Email and password are required";
+        return;
+      }
+
+      try {
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        const j = await r.json();
+
+        if (!r.ok) {
+          if (r.status === 403) {
+            err.textContent = "Please verify your email before logging in.";
+          } else {
+            err.textContent = j.error || "Login failed";
+          }
+          return;
+        }
+
+        localStorage.setItem('token', j.token);
+        localStorage.setItem('user', JSON.stringify({ email }));
+
+        window.location.href = '/';
+      } catch {
+        err.textContent = "Login request failed";
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', postLogin);
+  </script>
+</body>
+</html>

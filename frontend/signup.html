@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sign up — Weather Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="card" style="max-width:420px;margin:3rem auto;">
+    <h1>Create account</h1>
+    <form id="signupForm" novalidate>
+      <div class="field"><label for="signupName">Full name</label><input id="signupName" type="text" name="name" placeholder="Name" required /></div>
+      <div class="field"><label for="signupEmail">Email</label><input id="signupEmail" type="email" name="email" placeholder="Email" required /></div>
+      <div class="field"><label for="signupPassword">Password</label><input id="signupPassword" type="password" name="password" placeholder="Password" required minlength="6" /></div>
+      <div class="field"><label for="signupConfirm">Confirm password</label><input id="signupConfirm" type="password" required minlength="6" /></div>
+      <div id="signupError" class="login-error" aria-live="polite"></div>
+      <div class="field"><button type="submit" class="btn">Create account</button></div>
+    </form>
+    <p>Already have an account? <a href="login.html">Sign in</a></p>
+    <pre id="resp"></pre>
+  </div>
+  <script type="module">
+    async function postSignup(e) {
+      e.preventDefault();
+
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const password = document.getElementById('signupPassword').value;
+      const confirm = document.getElementById('signupConfirm').value;
+      const err = document.getElementById('signupError');
+      const out = document.getElementById('resp');
+
+      err.style.color = '#dc2626';
+      err.textContent = '';
+
+      if (!name || !email) {
+        err.textContent = 'Name and email are required';
+        return;
+      }
+
+      if (password.length < 6) {
+        err.textContent = 'Password must be at least 6 characters';
+        return;
+      }
+
+      if (password !== confirm) {
+        err.textContent = 'Passwords do not match';
+        return;
+      }
+
+      try {
+        const r = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password })
+        });
+
+        const j = await r.json();
+
+        if (!r.ok) {
+          // If backend includes a verification link (e.g., SendGrid send failed),
+          // present it directly so the user can verify their account.
+          if (j.verifyLink) {
+            err.style.color = '#16a34a';
+            err.innerHTML = `Account created — email delivery failed, but you can verify your account using this link: <a href="${j.verifyLink}">Verify Email</a>`;
+            return;
+          }
+
+          err.textContent = j.error || 'Signup failed';
+          return;
+        }
+
+        err.style.color = '#16a34a';
+        err.textContent =
+          'Account created successfully! Please check your email and click the verification link.';
+
+        // Optional auto redirect after a few seconds
+        setTimeout(() => {
+          window.location.href = 'login.html';
+        }, 4000);
+
+      } catch {
+        err.textContent = 'Signup request failed';
+      }
+    }
+
+    document.getElementById('signupForm').addEventListener('submit', postSignup);
+  </script>
+</body>
+</html>
